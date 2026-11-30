@@ -3,7 +3,11 @@ name: Build APK
 on:
   push:
     branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
+
+permissions:
+  contents: write
 
 jobs:
   build:
@@ -23,7 +27,16 @@ jobs:
       - name: Compilar APK
         run: gradle assembleDebug --no-daemon
 
+      - name: Renomear APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk launcher-hy320.apk
+
       - uses: actions/upload-artifact@v4
         with:
           name: launcher-hy320-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: launcher-hy320.apk
+
+      - name: Publicar em Releases (só em tags v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: launcher-hy320.apk
