@@ -13,7 +13,6 @@ Launcher Android ultraleve para o projetor **HY320 Mini** (Android 11, 1 GB de R
 2. Na versão mais recente, em **Assets**, baixe o arquivo **`launcher-hy320.apk`**.
 3. Copie o arquivo para um pendrive.
 
-> Não precisa de conta no GitHub nem de compilar nada.
 
 ### 2. Instalar no projetor
 1. Copie o `app-debug.apk` para um pendrive.
