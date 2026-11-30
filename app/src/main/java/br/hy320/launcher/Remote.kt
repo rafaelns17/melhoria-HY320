@@ -105,6 +105,7 @@ object Remote {
                 's' -> a?.scroll(v.toFloat())
                 'x' -> a?.setText(v)
                 'e' -> a?.enter()
+                else -> {}
             }
         }
     }
