@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Controle HY320</title>
+<style>
+:root{--bg:#000;--s:#0e0e10;--f:#1c1c22;--t:#e6e6e6;--t2:#9a9aa2;--a:#4da3ff}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--t);font:18px system-ui,sans-serif;overscroll-behavior:none}
+body{display:flex;flex-direction:column;padding:12px;gap:12px}
+header{display:flex;justify-content:space-between;align-items:center;color:var(--t2)}
+#st{font-size:15px}#st.on{color:#3ddc84}
+nav{display:flex;gap:8px}
+nav button{flex:1}
+button{background:var(--s);color:var(--t);border:3px solid var(--s);border-radius:16px;font:inherit;font-size:20px;min-height:64px;touch-action:manipulation}
+button:active,button.sel{background:var(--f);border-color:var(--a)}
+main{flex:1;display:flex;flex-direction:column;gap:12px;min-height:0}
+#dpad{display:grid;grid-template-columns:1fr 1fr 1fr;grid-template-rows:repeat(3,76px);gap:10px}
+#dpad .ok{background:var(--f);border-color:var(--a)}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#pad{flex:1;border:3px dashed var(--f);border-radius:20px;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--t2);touch-action:none;padding:16px}
+#kb{display:flex;flex-direction:column;gap:8px;background:var(--s);border:3px solid var(--a);border-radius:16px;padding:12px;animation:p 1.2s ease-in-out 3}
+@keyframes p{50%{box-shadow:0 0 0 6px rgba(77,163,255,.35)}}
+#inp{width:100%;font:inherit;font-size:22px;padding:14px;border-radius:12px;border:2px solid var(--f);background:#000;color:var(--t);-webkit-user-select:text;user-select:text}
+#kb .row button{min-height:54px}
+</style>
+</head>
+<body>
+<header><strong>Controle HY320</strong><span id="st">Conectando…</span></header>
+<nav>
+  <button id="t1" class="sel">Direcional</button>
+  <button id="t2">Touchpad</button>
+</nav>
+<main>
+  <section id="p1">
+    <div id="dpad">
+      <span></span><button data-k="UP" data-r="1">▲</button><span></span>
+      <button data-k="LEFT" data-r="1">◀</button><button data-k="OK" class="ok">OK</button><button data-k="RIGHT" data-r="1">▶</button>
+      <span></span><button data-k="DOWN" data-r="1">▼</button><span></span>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button data-k="BACK">Voltar</button><button data-k="HOME">Início</button>
+      <button data-k="VOLDN" data-r="1">Vol −</button><button data-k="VOLUP" data-r="1">Vol +</button>
+    </div>
+  </section>
+  <section id="p2" hidden style="flex:1;display:flex;flex-direction:column;gap:10px;min-height:0">
+    <div id="pad">Arraste para mover o cursor<br>Toque para clicar · dois dedos para rolar</div>
+    <div id="warn" class="row" style="grid-template-columns:1fr" hidden>
+      <span style="color:#ffc400">Ative “Controle remoto HY320” em Configurações › Acessibilidade no projetor.</span>
+    </div>
+    <div class="row"><button data-k="BACK">Voltar</button><button data-k="HOME">Início</button></div>
+  </section>
+</main>
+<!-- Só aparece quando há um campo de texto em foco no projetor -->
+<div id="kb" hidden>
+  <strong>Digite aqui</strong>
+  <input id="inp" type="text" autocomplete="off" autocapitalize="sentences" placeholder="Toque e digite">
+  <div class="row"><button id="send">Enviar</button><button id="close">Fechar</button></div>
+</div>
+<script>
+const $=id=>document.getElementById(id), q=location.search;
+let ws, ok=false, ax=true;
+function conn(){
+  ws=new WebSocket('ws://'+location.host+'/ws'+q);
+  ws.onopen=()=>{ok=true;$('st').textContent='Conectado';$('st').className='on'};
+  ws.onclose=()=>{ok=false;$('st').textContent='Reconectando…';$('st').className='';setTimeout(conn,1000)};
+  ws.onmessage=e=>{
+    const m=e.data;
+    if(m.startsWith('kb1:'))kbShow(m.slice(4));
+    else if(m.startsWith('kb0:'))kbHide();
+    else if(m.startsWith('ax:')){ax=m[3]=='1';$('warn').hidden=ax}
+  };
+}
+const send=s=>{if(ok)ws.send(s)};
+const vib=n=>navigator.vibrate&&navigator.vibrate(n);
+
+document.querySelectorAll('[data-k]').forEach(b=>{
+  let t,i;const go=()=>{send('k:'+b.dataset.k);vib(8)};
+  b.addEventListener('pointerdown',e=>{e.preventDefault();go();if(b.dataset.r)t=setTimeout(()=>{i=setInterval(go,120)},350)});
+  ['pointerup','pointerleave','pointercancel'].forEach(n=>b.addEventListener(n,()=>{clearTimeout(t);clearInterval(i)}));
+});
+
+function tab(n){
+  $('p1').hidden=n!=1;$('p2').hidden=n!=2;
+  $('p2').style.display=n==2?'flex':'none';
+  $('t1').className=n==1?'sel':'';$('t2').className=n==2?'sel':'';
+  $('warn').hidden=ax;
+}
+$('t1').onclick=()=>tab(1);$('t2').onclick=()=>tab(2);
+
+// Touchpad: 1 dedo move, toque curto clica, 2 dedos rolam
+const pad=$('pad');let lx,ly,t0,moved,fingers=0,sy=0;
+pad.addEventListener('touchstart',e=>{e.preventDefault();fingers=e.touches.length==1?1:Math.max(fingers,e.touches.length);lx=e.touches[0].clientX;ly=e.touches[0].clientY;if(e.touches.length==1){t0=Date.now();moved=0}},{passive:false});
+pad.addEventListener('touchmove',e=>{
+  e.preventDefault();
+  const t=e.touches[0],dx=t.clientX-lx,dy=t.clientY-ly;lx=t.clientX;ly=t.clientY;moved+=Math.abs(dx)+Math.abs(dy);
+  if(e.touches.length>1)sy+=dy;else send('m:'+Math.round(dx*2)+','+Math.round(dy*2));
+},{passive:false});
+pad.addEventListener('touchend',e=>{if(e.touches.length==0&&fingers==1&&moved<10&&Date.now()-t0<250){send('t:');vib(8)}});
+setInterval(()=>{if(Math.abs(sy)>8){send('s:'+Math.round(sy));sy=0}},250);
+
+// Teclado do celular
+const kb=$('kb'),inp=$('inp');
+function kbShow(t){if(kb.hidden||document.activeElement!==inp)inp.value=t;kb.hidden=false;vib([30,60,30]);inp.focus()}
+function kbHide(){kb.hidden=true;inp.blur()}
+inp.addEventListener('input',()=>send('x:'+inp.value));
+inp.addEventListener('keydown',e=>{if(e.key=='Enter')send('e:')});
+$('send').onclick=()=>send('e:');
+$('close').onclick=kbHide;
+
+conn();
+</script>
+</body>
+</html>
